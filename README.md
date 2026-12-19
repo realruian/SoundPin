@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/realruian/SoundPin/releases/latest"><strong>Download DMG for Mac</strong></a> · <a href="https://github.com/realruian/SoundPin/releases/tag/v2.3.0">2.3.0 release notes &amp; SHA-256</a><br>
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
@@ -27,23 +28,23 @@
 
 ---
 
-## Why
+## Set your first priorities
 
-macOS does not offer a way to lock default audio input and output devices. When AirPods connect, the system automatically redirects the microphone to the headset. Connecting an external monitor or a dock often redirects audio output to monitor speakers unexpectedly.
+To listen on AirPods while using your Mac’s microphone for calls, click the speaker in the menu bar. Drag AirPods to the top of Headphones and the built-in microphone to the top of Inputs. With automatic switching enabled, disconnecting AirPods restores your preferred speaker.
 
-SoundPin maintains priority lists for speakers, headphones, and microphones. Whenever a device connects or disconnects, or when macOS or another app changes the default device, SoundPin automatically switches back to the highest-ranked available device.
+**2.3.0** retries input and output changes independently. Volume and mute follow the new output even when macOS takes a moment to confirm the switch. Supported Bluetooth devices show battery levels. Selected AirPods models also offer experimental listening modes.
 
 ## Features
 
 - **Priority-based switching**: Automatically routes audio to the highest-ranked connected device, and restores it when changed by other apps.
 - **Separate headphone and speaker lists**: Routes to headphones when connected, and returns to desktop speakers when disconnected. Display audio (HDMI/DisplayPort) is filtered so it is never mistaken for headphones.
-- **Click to promote**: Clicking any connected device selects it immediately. With automatic switching on, it also moves to the top of its priority list.
+- **Click to select.** With automatic switching on, a device moves to the top of its category once macOS confirms the change.
 - **Scroll wheel volume control**: Hover over the volume slider and scroll to adjust the volume.
 - **AirPods listening modes (experimental)**: Expand a supported device to select Transparency, Adaptive, or Noise Cancellation. Only reported modes are offered; routing and device priorities stay unchanged.
 - **System-style panel**: Designed after the macOS Sound menu. The menu bar icon reflects volume level, mute state, and connected headphone models.
 - **Offline device memory**: Disconnected devices remain in the list with last-seen timestamps, allowing you to organize priorities ahead of time.
 - **Lightweight and private**: Driven by CoreAudio hardware event notifications without continuous polling. Requires no microphone recording permissions, makes no network requests, and collects no telemetry.
-- **Keyboard and VoiceOver support**: Full VoiceOver support for reading device states and actions, plus Tab/Space navigation on macOS 14+.
+- **Keyboard and VoiceOver.** On macOS 13 or later, enable Keyboard Navigation, focus a device with Tab and press Space or Return to select it. VoiceOver reads device states and actions.
 - **Bilingual interface**: Supports English and Simplified Chinese, matching the system language by default.
 
 Bluetooth battery levels appear for connected audio devices whose addresses match the macOS report. Hover for separate earbud and case values; the lower earbud level is displayed. Reads run at most once per minute while the panel is open. Unsupported devices show no value; case updates may be delayed.
@@ -55,7 +56,7 @@ Compatible with Apple Silicon and Intel Macs running macOS 13 or later.
 ### Download
 
 1. Download the latest `.dmg` from [Releases](https://github.com/realruian/SoundPin/releases/latest).
-2. Open the disk image and drag `SoundPin` into Applications.
+2. Quit any running copy of SoundPin. Open the disk image and drag `SoundPin` into Applications.
 3. The DMG contains an ad-hoc signed app without Apple notarization. Check its SHA-256 against the release notes before opening. If macOS cannot verify the developer, confirm the download source before reviewing the options under System Settings → Privacy & Security.
 
 **Upgrading from 2.1 or earlier (Audio Priority Bar)**:  
@@ -79,10 +80,10 @@ SoundPin runs in the menu bar as a speaker icon:
 
 | Action | Result |
 |---|---|
-| Click a device | Selects it; with automatic switching on, also moves it to the top of its category |
+| Click a device | Request a switch. With automatic switching on, the device moves to the top once macOS confirms the change |
 | Drag a device | Reorders priorities |
 | Scroll on volume slider | Adjusts output volume |
-| Keyboard (macOS 14+) | With Keyboard Navigation on, press Tab to focus and Space/Return to select |
+| Keyboard (macOS 13+) | With Keyboard Navigation on, press Tab to focus and Space/Return to select |
 | Right-click a device row | Ignore device, never auto-select, or move between headphones and speakers |
 | AirPods disclosure arrow | Expand or collapse Listening Mode; click a mode to select it |
 | Top-right ⋯ menu | Toggle auto-switching, open at login, edit device list, switch language, quit |
@@ -148,6 +149,7 @@ The repository includes helper scripts:
 - `tools/check-listening-mode-requests.sh`: Checks pending requests, timeout, retry, disconnect cancellation, late notifications and bounded recovery using in-memory services and a virtual clock. It does not link the real listening-mode service.
 - `tools/check-settings.sh`: Checks how devices are remembered and marked "never select automatically", using in-memory preferences without writing a preferences domain.
 - `tools/check-audio-device-service.sh`: Runs production audio-service logic against simulated HAL properties, covering listener recovery, channel mute controls and listening-mode detection after renaming.
+- `tools/check-panel-position.sh` checks menu panel placement and screen boundaries without opening windows or changing audio or settings.
 - `tools/check-panel-layout.sh`: Checks constrained panel heights in both languages, drag insertion boundaries and the macOS 13 keyboard bridge without showing a window or changing audio.
 - `tools/check-login-item.sh`: Checks login-item approval and error feedback with an injected service; never changes system login settings.
 - `tools/check-install.sh`: Checks staging, backup and rollback for copy, verification and launch-command failures in temporary folders; never changes the installed application.
