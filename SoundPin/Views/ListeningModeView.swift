@@ -45,7 +45,7 @@ struct ListeningModeDisclosure: View {
     var onRetry: (() -> Void)? = nil
     var onRefresh: (() -> Void)? = nil
     let onSelect: (ListeningMode) -> Void
-    @State private var contentHeight: CGFloat = 0
+    @PanelState private var contentHeight: CGFloat = 0
 
     var body: some View {
         ListeningModeView(state: state, requestState: requestState, isUnavailable: isUnavailable,
@@ -146,7 +146,7 @@ private struct ListeningModeRow: View {
     let selected: Bool
     let pending: Bool
     let action: () -> Void
-    @State private var hovering = false
+    @PanelState private var hovering = false
 
     var body: some View {
         Button(action: action) {

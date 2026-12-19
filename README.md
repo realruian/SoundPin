@@ -56,10 +56,7 @@ Compatible with Apple Silicon and Intel Macs running macOS 13 or later.
 
 1. Download the latest `.dmg` from [Releases](https://github.com/realruian/SoundPin/releases/latest).
 2. Open the disk image and drag `SoundPin` into Applications.
-3. On first launch, if macOS warns that the developer cannot be verified, open System Settings > Privacy & Security and click Open Anyway. You can also remove the quarantine attribute via Terminal:
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/SoundPin.app
-   ```
+3. The DMG contains an ad-hoc signed app without Apple notarization. Check its SHA-256 against the release notes before opening. If macOS cannot verify the developer, confirm the download source before reviewing the options under System Settings → Privacy & Security.
 
 **Upgrading from 2.1 or earlier (Audio Priority Bar)**:  
 The app was renamed to SoundPin in version 2.2 with a new bundle identifier. Remove the old `AudioPriorityBar` from Applications after installing. Settings and priority orders migrate automatically on first launch; Open at Login should be re-enabled from the menu.
@@ -95,6 +92,8 @@ SoundPin runs in the menu bar as a speaker icon:
 When automatic switching is paused, pending routing retries are cancelled and an "Auto-Switch Paused" indicator appears in the header. Click it to resume.
 
 Queued device writes are cancelled when superseded. A write already inside CoreAudio cannot be interrupted; a newer selection is applied after it. If repeated default-device changes trigger conflict protection, the affected side is held for up to 60 seconds and the panel shows "Switching on Hold". Click that indicator to retry immediately. Open at Login reports registration errors and offers a System Settings action when approval is needed.
+
+Input and output keep separate retry limits. Connecting a microphone does not restart exhausted speaker retries. SoundPin refreshes volume and mute state when automatic switching resumes or macOS confirms an output change after a delay.
 
 Device inventory failures retain the previous display and suspend automatic selection, with at most two scheduled read retries. Manual selection is promoted only after the system default-device read-back matches. Failed switches receive at most two additional attempts, followed by a retry action. System read-back does not verify audible playback.
 

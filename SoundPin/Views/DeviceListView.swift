@@ -16,15 +16,15 @@ struct DeviceListView: View {
     var isHiddenSection: Bool = false
     var category: OutputCategory? = nil
 
-    @State private var draggingRowID: String?
-    @State private var dragDevices: [AudioDevice] = []
-    @State private var dragCancelled = false
+    @PanelState private var draggingRowID: String?
+    @PanelState private var dragDevices: [AudioDevice] = []
+    @PanelState private var dragCancelled = false
     private var draggingIndex: Int? {
         guard !dragCancelled, DeviceMove.identities(in: dragDevices) == DeviceMove.identities(in: devices) else { return nil }
         return devices.firstIndex { $0.rowID == draggingRowID }
     }
-    @State private var targetIndex: Int? = nil
-    @State private var expandedUID: String?
+    @PanelState private var targetIndex: Int? = nil
+    @PanelState private var expandedUID: String?
 
     private let rowHeight: CGFloat = 32
 
@@ -171,9 +171,9 @@ struct DraggableDeviceRow: View {
     var isListeningModeExpanded = false
     var onToggleListeningModes: (() -> Void)?
 
-    @State private var isHovering = false
-    @State private var lastReportedTarget: Int? = nil
-    @State private var gestureStarted = false
+    @PanelState private var isHovering = false
+    @PanelState private var lastReportedTarget: Int? = nil
+    @PanelState private var gestureStarted = false
     @GestureState private var gestureActive = false
 
     var isDisconnected: Bool {

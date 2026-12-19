@@ -321,9 +321,16 @@ class AudioManager: ObservableObject {
         inventoryRetry?.cancel()
         inventoryRetry = nil
         inventoryRetryCount = 0
-        // Ignore names/volume when deciding whether a new topology permits another attempt.
-        let topology = Set(allConnectedDevices.map { "\($0.rowID):\($0.id)" })
-        if topology != Set(connectedDevices.map { "\($0.rowID):\($0.id)" }) { failedRows = [:] }
+        // A microphone hot-plug must not restart failed speaker writes, or vice versa.
+        // Retain suppression across renames, but retry a reconnected endpoint with a new HAL ID.
+        for type in [AudioDeviceType.input, .output] where failedRows[type]?.isEmpty == false {
+            func topology(_ devices: [AudioDevice]) -> Set<String> {
+                Set(devices.filter { $0.type == type }.map { "\($0.rowID):\($0.id)" })
+            }
+            if topology(allConnectedDevices) != topology(connectedDevices) {
+                failedRows[type] = nil
+            }
+        }
         let oldBatteryEndpoints = Set(connectedDevices.filter { DeviceBattery.address(for: $0) != nil }.map { "\($0.rowID):\($0.id)" })
         let newBatteryEndpoints = Set(allConnectedDevices.filter { DeviceBattery.address(for: $0) != nil }.map { "\($0.rowID):\($0.id)" })
         if oldBatteryEndpoints != newBatteryEndpoints {
@@ -567,6 +574,8 @@ class AudioManager: ObservableObject {
         if !enabled {
             // Always refresh before resuming, including after a missed event.
             guard refreshDevices() else { return }
+            refreshVolume()
+            refreshMuteStatus()
             followOutputInUse()
             needsOutputReconciliation = false
             onFreshInventory {
@@ -817,7 +826,7 @@ class AudioManager: ObservableObject {
         } else {
             cancelRoute(device.type)
             failedRows[device.type] = []
-            routingFailure = nil
+            if routingFailure?.device.type == device.type { routingFailure = nil }
             // A device picked by hand ends a hold-back: the user has settled the tug of war
             if restoreOnlyFrom == nil { endHoldingBack(device.type) }
         }
@@ -825,7 +834,7 @@ class AudioManager: ObservableObject {
                                    promote: manual && !isCustomMode && restoreOnlyFrom == nil,
                                    restoreOnlyFrom: restoreOnlyFrom)
         AudioLog.routing.notice("""
-            route request: \(device.type.rawValue, privacy: .public) -> \(device.name, privacy: .public) \
+            route request: \(device.type.rawValue, privacy: .public) -> \(device.name, privacy: .private) \
             \(manual ? "manual" : "automatic", privacy: .public) mode=\(self.currentMode.rawValue, privacy: .public)
             """)
         pendingRoutes[device.type] = request
@@ -853,7 +862,9 @@ class AudioManager: ObservableObject {
             return
         }
         if actual == device.id && !hasOutstandingWrite(type) {
-            completeRoute(request, device: device, changed: false)
+            // The default can settle silently between the write and a scheduled retry.
+            // refreshDevices() updates IDs, but not the slider target or mute state.
+            completeRoute(request, device: device, refreshControls: type == .output && !inventoryIsFresh)
             return
         }
         if !request.manual && !request.isCountedAsCorrection {
@@ -886,8 +897,8 @@ class AudioManager: ObservableObject {
             let accepted = service.setDefaultDevice(device)
             let after = service.getCurrentDefaultDevice(type: type)
             AudioLog.routing.notice("""
-                write default \(type.rawValue, privacy: .public): \(previous, privacy: .public) \
-                -> \(device.name, privacy: .public) attempt \(attempt) accepted=\(accepted)
+                write default \(type.rawValue, privacy: .public): \(previous, privacy: .private) \
+                -> \(device.name, privacy: .private) attempt \(attempt) accepted=\(accepted)
                 """)
             return after
         }, then: { [weak self] after in
@@ -897,7 +908,7 @@ class AudioManager: ObservableObject {
             self.outstandingWrites[type]?[writeID] = nil
             guard self.pendingRoutes[type]?.id == request.id else { return }
             if after == device.id {
-                self.completeRoute(request, device: device, changed: true)
+                self.completeRoute(request, device: device, refreshControls: true)
             } else if let obsolete = request.restoreOnlyFrom, after != obsolete.id {
                 // Another choice superseded the paused route. Keep it, with no
                 // retries or priority changes from the compensation request.
@@ -988,17 +999,15 @@ class AudioManager: ObservableObject {
             } else if self.refreshDevices(),
                       let device = self.connectedDevices.first(where: { $0.rowID == request.device.rowID }),
                       self.deviceService.getCurrentDefaultDevice(type: device.type) == device.id {
-                self.completeRoute(request, device: device, changed: true)
+                self.completeRoute(request, device: device, refreshControls: true)
             } else {
                 self.finishFailure(request)
             }
         }
     }
 
-    /// `changed` is true after this app wrote the default; otherwise the volume and mute
-    /// state were read with the inventory that found the device already in use.
-    private func completeRoute(_ request: RouteRequest, device: AudioDevice, changed: Bool) {
-        AudioLog.routing.notice("route done: \(device.type.rawValue, privacy: .public) = \(device.name, privacy: .public)")
+    private func completeRoute(_ request: RouteRequest, device: AudioDevice, refreshControls: Bool) {
+        AudioLog.routing.notice("route done: \(device.type.rawValue, privacy: .public) = \(device.name, privacy: .private)")
         cancelRoute(device.type)
         if device.type == .input { currentInputId = device.id } else { currentOutputId = device.id }
         if request.manual && request.restoreOnlyFrom == nil {
@@ -1009,7 +1018,7 @@ class AudioManager: ObservableObject {
             }
         }
         if routingFailure?.device.type == device.type { routingFailure = nil }
-        if changed {
+        if refreshControls {
             refreshVolume()
             refreshMuteStatus()
         }
@@ -1031,7 +1040,7 @@ class AudioManager: ObservableObject {
     private func finishFailure(_ request: RouteRequest) {
         guard pendingRoutes[request.device.type]?.id == request.id else { return }
         AudioLog.routing.notice("""
-            route failed: \(request.device.type.rawValue, privacy: .public) -> \(request.device.name, privacy: .public) \
+            route failed: \(request.device.type.rawValue, privacy: .public) -> \(request.device.name, privacy: .private) \
             after \(request.attempts) attempts
             """)
         cancelRoute(request.device.type)
@@ -1106,11 +1115,11 @@ class AudioManager: ObservableObject {
         var newlyConnectedRowIDs = connectedRowIDs.subtracting(oldConnectedRows)
         previousConnectedRowIDs = connectedRowIDs
         AudioLog.routing.notice("""
-            device change: input=\(self.logName(self.currentInputId, .input), privacy: .public) \
-            output=\(self.logName(self.currentOutputId, .output), privacy: .public) \
+            device change: input=\(self.logName(self.currentInputId, .input), privacy: .private) \
+            output=\(self.logName(self.currentOutputId, .output), privacy: .private) \
             mode=\(self.currentMode.rawValue, privacy: .public) custom=\(self.isCustomMode) \
-            added=[\(self.logNames(newlyConnectedRowIDs, among: self.connectedDevices), privacy: .public)] \
-            removed=[\(self.logNames(oldConnectedRows.subtracting(self.connectedRowIDs), among: oldDevices), privacy: .public)]
+            added=[\(self.logNames(newlyConnectedRowIDs, among: self.connectedDevices), privacy: .private)] \
+            removed=[\(self.logNames(oldConnectedRows.subtracting(self.connectedRowIDs), among: oldDevices), privacy: .private)]
             """)
         // "Last seen" is when a device went away, not when the list was last read with it in it
         priorityManager.markLastSeen(rowIDs: oldConnectedRows.subtracting(connectedRowIDs))
@@ -1130,7 +1139,7 @@ class AudioManager: ObservableObject {
             }
             if device.id == (device.type == .input ? currentInputId : currentOutputId),
                !hasOutstandingWrite(device.type) {
-                completeRoute(request, device: device, changed: false)
+                completeRoute(request, device: device, refreshControls: false)
             }
         }
 

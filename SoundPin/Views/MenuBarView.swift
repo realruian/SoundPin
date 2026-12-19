@@ -2,14 +2,18 @@ import SwiftUI
 import CoreAudio
 import AppKit
 
+// Select SwiftUI's property wrapper explicitly. The SDK also exports a State
+// macro whose compiler plug-in is absent from standalone Command Line Tools.
+typealias PanelState<Value> = SwiftUI.State<Value>
+
 // Laid out after the macOS Sound menu: title, volume slider, device rows with round icons.
 // Text uses the system's built-in styles, matching the system menus: the title is Body
 // emphasized (13 pt semibold), group names are Callout emphasized (12 pt semibold), and
 // device names are Body (13 pt regular).
 struct MenuBarView: View {
     @EnvironmentObject var audioManager: AudioManager
-    @State private var deviceListHeight: CGFloat = 0
-    @State private var fixedContentHeight: CGFloat = 0
+    @PanelState private var deviceListHeight: CGFloat = 0
+    @PanelState private var fixedContentHeight: CGFloat = 0
     @Environment(\.maximumPanelHeight) private var maximumPanelHeight
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.panelReducedMotion) private var forcedReduceMotion
@@ -454,7 +458,7 @@ struct DeviceSectionView: View {
 struct PanelMenuRow: View {
     let title: String
     let action: () -> Void
-    @State private var isHovering = false
+    @PanelState private var isHovering = false
 
     var body: some View {
         Button(action: action) {

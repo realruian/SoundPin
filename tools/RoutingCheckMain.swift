@@ -38,6 +38,53 @@ import CoreAudio
         }
 
         do {
+            // The system commits a deferred switch silently before our first retry.
+            let (m, audio, _, clock) = fixture()
+            audio.appliesImmediately = false
+            m.selectOutputDevice(b, in: .speaker)
+            audio.defaults[.output] = b.id
+            audio.volume = 0.24
+            audio.mutedRows = [b.rowID]
+            clock.advance(by: 0.31)
+            check(m.currentOutputId == b.id && m.volume == 0.24 && m.isActiveOutputMuted,
+                  "silent read-back refreshes volume and mute on the new output")
+            check(m.setVolume(0.42) && audio.volumeWrites.last?.0 == b.rowID,
+                  "the first slider adjustment targets the confirmed output")
+        }
+        do {
+            let (m, audio, _, clock) = fixture()
+            audio.rejectedRows = [a.rowID]
+            m.setCustomMode(false)
+            clock.advance(by: 2)
+            let mic = device(204, "mic", .input)
+            audio.defaults[.input] = mic.id
+            audio.devices.append(mic)
+            await notify(audio)
+            clock.advance(by: 2)
+            check(audio.writes.filter { $0.type == .output }.count == 3,
+                  "a new microphone does not restart exhausted speaker retries")
+            m.setInputDevice(mic)
+            check(m.routingFailure?.device.rowID == a.rowID,
+                  "an unrelated input selection preserves the output retry action")
+            audio.rejectedRows = []
+            audio.devices = [b, c, mic]
+            await notify(audio)
+            audio.devices.append(device(112, "a"))
+            await notify(audio)
+            check(m.currentOutputId == 112, "a real speaker reconnect permits a fresh attempt")
+        }
+        do {
+            let (m, audio, _, _) = fixture()
+            audio.defaults[.output] = a.id
+            audio.volume = 0.31
+            audio.mutedRows = [a.rowID]
+            m.setCustomMode(false)
+            check(m.currentOutputId == a.id && m.volume == 0.31 && m.isActiveOutputMuted,
+                  "resume follows a silent output change while paused")
+            check(m.setVolume(0.37) && audio.volumeWrites.last?.0 == a.rowID,
+                  "first volume adjustment after resume reaches the current output")
+        }
+        do {
             let (m, audio, prefs, clock) = fixture()
             audio.rejectedRows = [a.rowID]
             m.setCustomMode(false)
